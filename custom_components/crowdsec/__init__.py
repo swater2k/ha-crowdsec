@@ -12,7 +12,7 @@ from homeassistant.helpers.typing import ConfigType
 from .api import CrowdSecApi
 from .const import CONF_MACHINE_ID, CONF_WEB_UI_URL, DOMAIN
 from .coordinator import CrowdSecCoordinator
-from .entity import main_device
+from .entity import main_device_fields
 from .services import async_setup_services
 
 PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SENSOR]
@@ -38,7 +38,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: CrowdSecConfigEntry) -> 
     # configuration_url ausdrücklich setzen, damit ein entfernter Link verschwindet.
     device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
-        **{**main_device(entry), "configuration_url": entry.options.get(CONF_WEB_UI_URL) or None},
+        **{
+            **main_device_fields(entry),
+            "configuration_url": entry.options.get(CONF_WEB_UI_URL) or None,
+        },
     )
     coordinator.main_device_id = device.id
     await coordinator.async_config_entry_first_refresh()

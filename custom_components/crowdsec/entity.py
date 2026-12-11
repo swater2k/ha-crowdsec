@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
@@ -21,40 +21,50 @@ AGENT = "agent"
 BOUNCER = "bouncer"
 
 
-def main_device(entry: CrowdSecConfigEntry) -> DeviceInfo:
-    info = DeviceInfo(
-        identifiers={(DOMAIN, entry.entry_id)},
-        name="CrowdSec",
-        manufacturer="CrowdSec",
-        model="Local API",
-        entry_type=DeviceEntryType.SERVICE,
-    )
+def main_device_fields(entry: CrowdSecConfigEntry) -> dict[str, Any]:
+    """Felder des LAPI-Geräts als einfaches Dict.
+
+    Seit Home Assistant 2026.12 ist ``DeviceInfo`` eine Dataclass; Zugriffe wie
+    auf ein Dict (``info[...]``, ``**info``) gelten als veraltet. Die Felder
+    werden deshalb hier gesammelt und ``DeviceInfo`` in einem Schritt gebaut.
+    """
+    fields: dict[str, Any] = {
+        "identifiers": {(DOMAIN, entry.entry_id)},
+        "name": "CrowdSec",
+        "manufacturer": "CrowdSec",
+        "model": "Local API",
+        "entry_type": DeviceEntryType.SERVICE,
+    }
     if url := entry.options.get(CONF_WEB_UI_URL):
-        info["configuration_url"] = url
-    return info
+        fields["configuration_url"] = url
+    return fields
+
+
+def main_device(entry: CrowdSecConfigEntry) -> DeviceInfo:
+    return DeviceInfo(**main_device_fields(entry))
 
 
 # Ab Home Assistant 2026.10 verweist ein Gerät per Geräte-ID auf sein übergeordnetes
 # Gerät (``via_device_id``); ``via_device`` mit Kennung gilt dort als veraltet.
-_VIA_DEVICE_ID = "via_device_id" in DeviceInfo.__optional_keys__
+_VIA_DEVICE_ID = "via_device_id" in DeviceInfo.__annotations__
 
 
 def sub_device(
     entry: CrowdSecConfigEntry, kind: str, name: str, main_device_id: str | None
 ) -> DeviceInfo:
-    info = DeviceInfo(
-        identifiers={(DOMAIN, f"{entry.entry_id}_{kind}_{name}")},
-        name=f"CrowdSec {'Agent' if kind == AGENT else 'Bouncer'} {name}",
-        manufacturer="CrowdSec",
-        model="Security Engine" if kind == AGENT else "Bouncer",
-        entry_type=DeviceEntryType.SERVICE,
-    )
+    fields: dict[str, Any] = {
+        "identifiers": {(DOMAIN, f"{entry.entry_id}_{kind}_{name}")},
+        "name": f"CrowdSec {'Agent' if kind == AGENT else 'Bouncer'} {name}",
+        "manufacturer": "CrowdSec",
+        "model": "Security Engine" if kind == AGENT else "Bouncer",
+        "entry_type": DeviceEntryType.SERVICE,
+    }
     if _VIA_DEVICE_ID:
         if main_device_id:
-            info["via_device_id"] = main_device_id  # type: ignore[typeddict-unknown-key]
+            fields["via_device_id"] = main_device_id
     else:
-        info["via_device"] = (DOMAIN, entry.entry_id)
-    return info
+        fields["via_device"] = (DOMAIN, entry.entry_id)
+    return DeviceInfo(**fields)
 
 
 class CrowdSecEntity(StableEntityIdMixin, CoordinatorEntity[CrowdSecCoordinator]):
