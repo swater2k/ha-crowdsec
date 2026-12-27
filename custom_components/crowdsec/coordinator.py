@@ -1,5 +1,3 @@
-"""DataUpdateCoordinator für die CrowdSec-LAPI und ihre Metriken."""
-
 from __future__ import annotations
 
 import asyncio
@@ -49,12 +47,12 @@ _LOGGER = logging.getLogger(__name__)
 @dataclass(slots=True)
 class CrowdSecData:
     active_bans: list[Ban] = field(default_factory=list)
-    new_bans: list[Ban] = field(default_factory=list)  # seit dem letzten Abruf
+    new_bans: list[Ban] = field(default_factory=list)
     bans_last_hour: int = 0
     stats: AlertStats = field(default_factory=AlertStats)
-    # None: keine LAPI-Metriken eingerichtet oder Endpunkt nicht erreichbar.
+    # None: Es gibt keine Metriken der LAPI.
     lapi_metrics: LapiMetrics | None = None
-    # Je eingerichtetem Agent-Endpunkt; None, wenn der Abruf fehlschlug.
+    # None: Der Abruf ist fehlgeschlagen.
     agent_metrics: dict[str, AgentMetrics | None] = field(default_factory=dict)
     agents: list[str] = field(default_factory=list)
     bouncers: list[str] = field(default_factory=list)
@@ -83,8 +81,8 @@ class CrowdSecCoordinator(DataUpdateCoordinator[CrowdSecData]):
         )
         self.api = api
         self.main_device_id: str | None = None
-        # None = noch kein Abruf; der erste Abruf löst keine Ereignisse aus, sonst
-        # meldet jeder Neustart von Home Assistant alle aktiven Sperren als neu.
+        # None: Es gab noch keinen Abruf. Der erste Abruf löst keine Ereignisse aus. Sonst meldet
+        # jeder Neustart alle aktiven Sperren.
         self._seen: set[tuple[str, str]] | None = None
         self._stats: AlertStats = AlertStats()
         self._stats_at: datetime | None = None
@@ -93,16 +91,15 @@ class CrowdSecCoordinator(DataUpdateCoordinator[CrowdSecData]):
         self.metrics_url: str | None = entry.options.get(CONF_METRICS_URL) or None
         try:
             self.agent_endpoints = parse_agent_endpoints(entry.options.get(CONF_AGENT_METRICS, ""))
-        except ValueError:  # der Options-Flow lässt das nicht durch
+        except ValueError:  # Der Options-Flow verhindert diesen Fall.
             _LOGGER.warning("Ignoring invalid agent metrics configuration")
             self.agent_endpoints = {}
         self.agent_timeout = _minutes(entry, CONF_AGENT_TIMEOUT, DEFAULT_AGENT_TIMEOUT)
         self.bouncer_timeout = _minutes(entry, CONF_BOUNCER_TIMEOUT, DEFAULT_BOUNCER_TIMEOUT)
         self.log_timeout = _minutes(entry, CONF_LOG_TIMEOUT, DEFAULT_LOG_TIMEOUT)
 
-        # Der Heartbeat liegt auf der LAPI nur im Speicher: nach deren Neustart
-        # fehlt ein Agent, bis er sich wieder meldet. Der letzte bekannte Wert
-        # bleibt deshalb erhalten.
+        # Die LAPI speichert Heartbeats nur im Arbeitsspeicher. Nach einem Neustart der LAPI
+        # fehlen sie kurz. Deshalb behält die Integration den letzten Wert.
         self.heartbeats: dict[str, datetime] = {}
         self.bouncer_activity = ActivityTracker()
         self.log_activity = ActivityTracker()
@@ -126,7 +123,7 @@ class CrowdSecCoordinator(DataUpdateCoordinator[CrowdSecData]):
         except CrowdSecAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except CrowdSecConnectionError as err:
-            raise UpdateFailed(f"LAPI not reachable: {err}") from err
+            raise UpdateFailed(f"The LAPI is not available: {err}") from err
 
         lapi_metrics, agent_metrics = await self._async_fetch_metrics(now)
 
@@ -149,7 +146,7 @@ class CrowdSecCoordinator(DataUpdateCoordinator[CrowdSecData]):
     async def _async_fetch_metrics(
         self, now: datetime
     ) -> tuple[LapiMetrics | None, dict[str, AgentMetrics | None]]:
-        """Metriken sind ein Zusatz: ein Fehler hier lässt den Rest weiterlaufen."""
+        """Metriken sind optional. Ein Fehler betrifft die anderen Daten nicht."""
         names = list(self.agent_endpoints)
         urls = [self.agent_endpoints[name] for name in names]
         if self.metrics_url:
@@ -184,18 +181,17 @@ class CrowdSecCoordinator(DataUpdateCoordinator[CrowdSecData]):
         return lapi_metrics, agent_metrics
 
     def is_current(self, identifier: str) -> bool:
-        """Meldet die LAPI das Gerät mit dieser Kennung gerade (noch)?
+        """Prüft, ob der letzte Abruf das Gerät enthält.
 
-        Maßgeblich ist der letzte Abruf, nicht der gemerkte Stand: ein umbenannter
-        oder gelöschter Agent soll sich entfernen lassen, obwohl sein letzter
-        Heartbeat noch im Speicher liegt.
+        Gespeicherte Heartbeats zählen hier nicht. Sonst kann der Benutzer einen gelöschten Agent
+        nicht entfernen.
         """
         entry_id = self.config_entry.entry_id
         if identifier == entry_id:
             return True
         data = self.data
         if data is None:
-            return True  # vor dem ersten Abruf nichts freigeben
+            return True  # Vor dem ersten Abruf darf der Benutzer kein Gerät löschen.
         agents = set(data.stats.by_machine or {}) | set(data.agent_metrics)
         bouncers: set[str] = set()
         if data.lapi_metrics is not None:

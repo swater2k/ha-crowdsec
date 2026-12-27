@@ -1,4 +1,4 @@
-"""Auswertung der LAPI-Alerts – bewusst ohne Home-Assistant-Abhängigkeit."""
+"""Wertet die Alerts der LAPI aus. Dieses Modul importiert Home Assistant nicht."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ _MIN_DATETIME = datetime.min.replace(tzinfo=UTC)
 
 
 def parse_time(value: Any) -> datetime | None:
-    """ISO-8601 mit Zeitzone; ohne Angabe gilt UTC."""
+    """Ohne Zeitzone gilt UTC."""
     if not value or not isinstance(value, str):
         return None
     try:
@@ -27,7 +27,7 @@ def parse_time(value: Any) -> datetime | None:
 
 
 def parse_go_duration(value: Any) -> timedelta | None:
-    """Go-Dauer wie ``3h58m52s`` oder ``14m9s`` (so liefert die LAPI Restlaufzeiten)."""
+    """Liest eine Go-Dauer, zum Beispiel ``3h58m52s``."""
     if not value or not isinstance(value, str):
         return None
     parts = _DURATION_PART.findall(value)
@@ -44,7 +44,7 @@ class Ban:
     scope: str  # "Ip" | "Range"
     origin: str  # "crowdsec" | "cscli"
     scenario: str
-    duration: str  # Restlaufzeit zum Zeitpunkt des Abrufs
+    duration: str  # Restdauer zur Zeit des Abrufs
     country: str | None
     asn: str | None
     created_at: datetime | None
@@ -54,7 +54,7 @@ class Ban:
         return (self.scope, self.value)
 
     def as_attributes(self) -> dict[str, Any]:
-        """Stabile Attribute; die Restlaufzeit gehört nicht dazu (sie ändert sich je Abruf)."""
+        """Enthält die Restdauer nicht, weil sie sich bei jedem Abruf ändert."""
         return {
             "scope": self.scope,
             "origin": self.origin,
@@ -76,7 +76,7 @@ class Ban:
 
 
 def extract_bans(alerts: list[dict[str, Any]]) -> list[Ban]:
-    """Eine Sperre je (scope, value), neueste zuerst; nur lokale, aktive Bans."""
+    """Liefert für jedes (scope, value) eine aktive lokale Sperre, die neueste zuerst."""
     by_key: dict[tuple[str, str], Ban] = {}
     for alert in alerts:
         source = alert.get("source") or {}
@@ -111,19 +111,19 @@ class AlertStats:
     total: int = 0
     by_country: dict[str, int] | None = None
     by_scenario: dict[str, int] | None = None
-    # Alle Agents, nicht nur die häufigsten; manuelle Sperren zählen nicht mit.
+    # Enthält alle Agents, aber keine manuellen Sperren.
     by_machine: dict[str, int] | None = None
 
 
 def _is_manual(alert: dict[str, Any]) -> bool:
-    """Von Hand gesetzt (cscli, Home Assistant, Web UI) statt von einem Agent erkannt."""
+    """Manuelle Sperren kommen von cscli, Home Assistant oder der Web UI."""
     if str(alert.get("scenario") or "").startswith("manual "):
         return True
     return any(d.get("origin") == "cscli" for d in alert.get("decisions") or [])
 
 
 def summarize_alerts(alerts: list[dict[str, Any]], top: int = 5) -> AlertStats:
-    """Zählt Alerts (je ID einmal) und liefert die häufigsten Länder und Szenarien."""
+    """Zählt jede Alert-ID nur einmal."""
     unique = {a["id"]: a for a in alerts if "id" in a}
     countries: Counter[str] = Counter()
     scenarios: Counter[str] = Counter()

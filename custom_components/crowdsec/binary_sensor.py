@@ -1,5 +1,3 @@
-"""Binärsensoren: Erreichbarkeit der LAPI und ihrer Metriken, Zustand der Agents und Bouncer."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -64,7 +62,7 @@ class LapiReachable(CrowdSecEntity, BinarySensorEntity):
 
     @property
     def available(self) -> bool:
-        # Gerade der Ausfall soll sichtbar sein, nicht „nicht verfügbar“.
+        # Der Sensor muss auch einen Ausfall anzeigen. Deshalb ist er immer verfügbar.
         return True
 
     @property
@@ -98,7 +96,7 @@ class LapiMetricsReachable(CrowdSecEntity, BinarySensorEntity):
 class SubBinarySensorDescription(BinarySensorEntityDescription):
     is_on_fn: Callable[[CrowdSecCoordinator, CrowdSecData, str], bool | None]
     exists_fn: Callable[[CrowdSecCoordinator, str], bool]
-    # Erreichbarkeit soll auch bei einem Ausfall einen Zustand haben.
+    # Der Sensor muss auch bei einem Ausfall einen Zustand haben.
     always_available: bool = False
 
 

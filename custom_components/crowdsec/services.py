@@ -1,5 +1,3 @@
-"""Aktionen zum Aufheben und Setzen von Sperren."""
-
 from __future__ import annotations
 
 import ipaddress
@@ -35,7 +33,7 @@ def _ip_or_cidr(value: Any) -> str:
     return value
 
 
-# Go-Dauer: Einheiten ms, s, m, h – „d“ für Tage kennt die LAPI nicht.
+# Go-Dauer mit ms, s, m und h. Die LAPI kennt keine Tage.
 _DURATION = vol.All(cv.string, vol.Match(r"^(\d+(\.\d+)?(ms|s|m|h))+$"))
 
 DELETE_SCHEMA = vol.Schema(
@@ -52,7 +50,7 @@ ADD_SCHEMA = vol.Schema(
 
 
 def _target(value: str) -> tuple[str, str]:
-    """(``Ip``|``Range``, normalisierter Wert); ein /32 bzw. /128 zählt als einzelne Adresse."""
+    """Ein Bereich mit /32 oder /128 zählt als einzelne Adresse."""
     network = ipaddress.ip_network(value, strict=False)
     if network.num_addresses == 1:
         return "Ip", str(network.network_address)

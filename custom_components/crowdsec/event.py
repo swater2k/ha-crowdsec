@@ -1,5 +1,3 @@
-"""Ereignis-Entität „Neue Sperre“."""
-
 from __future__ import annotations
 
 import logging
@@ -27,12 +25,7 @@ async def async_setup_entry(
 
 
 class NewBan(CrowdSecEntity, EventEntity):
-    """Feuert einmal je neuer lokaler Sperre (nicht je Alert).
-
-    Die Attribute des Ereignisses: ``value``, ``scope`` (Ip/Range), ``origin``
-    (crowdsec/cscli), ``scenario``, ``country``, ``asn``, ``decision_id``,
-    ``banned_at``, ``duration`` (Restlaufzeit) und ``expires_at``.
-    """
+    """Löst für jede neue lokale Sperre ein Ereignis aus, nicht für jeden Alert."""
 
     _attr_translation_key = "new_ban"
 
@@ -53,8 +46,8 @@ class NewBan(CrowdSecEntity, EventEntity):
                 MAX_EVENTS_PER_UPDATE,
             )
         now = dt_util.utcnow()
-        # Neueste zuletzt melden; je Ereignis ein Zustand, sonst sähe eine
-        # Automation nur das letzte.
+        # Jede Sperre braucht einen eigenen Zustand. Sonst sieht eine Automation nur das letzte
+        # Ereignis.
         for ban in reversed(data.new_bans[:MAX_EVENTS_PER_UPDATE]):
             self._trigger_event(EVENT_BAN, ban.as_event_data(now))
             self.async_write_ha_state()

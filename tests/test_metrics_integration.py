@@ -1,5 +1,3 @@
-"""Entitäten aus den Prometheus-Metriken: Agents, Bouncer, Blocklist und der Options-Flow dazu."""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -49,7 +47,7 @@ async def _refresh(hass: HomeAssistant, entry) -> None:
 
 
 def _device(hass: HomeAssistant, entry, identifier: str) -> dr.DeviceEntry:
-    """Neuere Versionen suchen je Konfigurationseintrag, ältere nur über die Kennung."""
+    """Neue Versionen suchen mit dem Konfigurationseintrag, alte nur mit der Kennung."""
     devices = dr.async_get(hass)
     if hasattr(devices, "async_get_device_by_identifier"):
         device = devices.async_get_device_by_identifier((DOMAIN, identifier), entry.entry_id)
@@ -75,7 +73,6 @@ async def test_without_metrics_only_alert_sensors_per_agent(
     assert hass.states.get("binary_sensor.crowdsec_agent_caddy_agent_online") is None
     assert hass.states.get("sensor.crowdsec_blocklist_decisions") is None
     assert hass.states.get("binary_sensor.crowdsec_metrics_reachable") is None
-    # Nur die beiden Metrik-Endpunkte wären zusätzliche Abrufe – es gibt keine.
     assert not [c for c in aioclient_mock.mock_calls if c[1].path == "/metrics"]
 
 
@@ -86,13 +83,12 @@ async def test_metric_entities(hass: HomeAssistant, config_entry, aioclient_mock
     _mock_metrics(aioclient_mock)
     await _setup(hass, config_entry)
 
-    # LAPI
     assert _state(hass, "binary_sensor.crowdsec_metrics_reachable") == "on"
     assert _state(hass, "sensor.crowdsec_blocklist_decisions") == "15500"
     assert _state(hass, "sensor.crowdsec_last_blocklist_pull") == "2026-10-01T12:00:00+00:00"
     assert _state(hass, "sensor.crowdsec_version").startswith("v1.7.8")
 
-    # Agents: Heartbeat vor 30 s bzw. vor 10 min (Schwelle 5 min)
+    # Ein Heartbeat ist 30 s alt, der andere 10 min. Die Schwelle ist 5 min.
     assert _state(hass, "binary_sensor.crowdsec_agent_caddy_agent_online") == "on"
     assert _state(hass, "binary_sensor.crowdsec_agent_netbird_traefik_online") == "off"
     assert (
@@ -108,15 +104,12 @@ async def test_metric_entities(hass: HomeAssistant, config_entry, aioclient_mock
     assert _state(hass, "sensor.crowdsec_agent_caddy_agent_appsec_blocks") == "4.0"
     assert _state(hass, "binary_sensor.crowdsec_agent_caddy_agent_reading_logs") == "on"
     assert _state(hass, "sensor.crowdsec_agent_caddy_agent_last_log_line") == "unknown"
-    # Ohne Agent-Endpunkt gibt es für netbird-traefik keine Log-Sensoren.
     assert hass.states.get("sensor.crowdsec_agent_netbird_traefik_log_lines_read") is None
 
-    # Bouncer
     assert _state(hass, "binary_sensor.crowdsec_bouncer_caddy_active") == "on"
     assert _state(hass, "sensor.crowdsec_bouncer_caddy_last_pull") == "unknown"
     assert _state(hass, "binary_sensor.crowdsec_bouncer_traefik_netbird_active") == "on"
 
-    # Geräte: Agents und Bouncer hängen an der LAPI, die LAPI verlinkt die Web UI.
     main = _device(hass, config_entry, config_entry.entry_id)
     assert main.configuration_url == "https://crowdsec.example.org"
     agent = _device(hass, config_entry, f"{config_entry.entry_id}_agent_caddy-agent")
@@ -133,7 +126,6 @@ async def test_bouncer_and_logs_go_quiet(
     _mock_metrics(aioclient_mock)
     await _setup(hass, config_entry)
 
-    # caddy fragt weiter an, traefik-netbird nicht mehr; neue Logzeilen kommen an.
     freezer.tick(timedelta(minutes=8))
     lapi = (FIXTURES / "metrics_lapi.txt").read_text().replace("} 1520", "} 1600")
     agent = (FIXTURES / "metrics_agent.txt").read_text().replace("} 234", "} 300")
@@ -149,10 +141,9 @@ async def test_bouncer_and_logs_go_quiet(
     await _refresh(hass, config_entry)
     assert _state(hass, "binary_sensor.crowdsec_bouncer_caddy_active") == "on"
     assert _state(hass, "binary_sensor.crowdsec_bouncer_traefik_netbird_active") == "off"
-    # Der Heartbeat bleibt beim Stand der Fixture stehen: nach 16 Minuten offline.
+    # Der Heartbeat bleibt gleich. Nach 16 Minuten ist der Agent offline.
     assert _state(hass, "binary_sensor.crowdsec_agent_caddy_agent_online") == "off"
 
-    # Logs: Schwelle 60 Minuten
     freezer.tick(timedelta(minutes=61))
     await _refresh(hass, config_entry)
     assert _state(hass, "binary_sensor.crowdsec_agent_caddy_agent_reading_logs") == "off"
@@ -178,7 +169,6 @@ async def test_metrics_outage_keeps_the_rest(
     assert _state(hass, "binary_sensor.crowdsec_agent_caddy_agent_metrics_reachable") == "off"
     assert _state(hass, "sensor.crowdsec_blocklist_decisions") == "unavailable"
     assert _state(hass, "sensor.crowdsec_agent_caddy_agent_log_lines_read") == "unavailable"
-    # Der zuletzt bekannte Heartbeat bleibt: der Agent ist weiter online.
     assert _state(hass, "binary_sensor.crowdsec_agent_caddy_agent_online") == "on"
 
 
@@ -200,11 +190,6 @@ async def test_new_bouncer_adds_entities_later(
     _mock_metrics(aioclient_mock, lapi=lapi)
     await _refresh(hass, config_entry)
     assert _state(hass, "binary_sensor.crowdsec_bouncer_firewall_active") == "on"
-
-
-# --------------------------------------------------------------------------- #
-# Options-Flow                                                                 #
-# --------------------------------------------------------------------------- #
 
 
 def _input(**metrics) -> dict:
@@ -268,13 +253,12 @@ async def test_options_metrics_errors(
 async def test_remove_stale_device(
     hass: HomeAssistant, config_entry, aioclient_mock, freezer
 ) -> None:
-    """Ein umbenannter Agent lässt sich löschen, aktive Geräte und die LAPI nicht."""
     freezer.move_to("2026-10-01T14:00:00+00:00")
     mock_api(aioclient_mock)
     _mock_metrics(aioclient_mock)
     await _setup(hass, config_entry)
 
-    # netbird-traefik meldet sich nicht mehr und hat keine Alerts mehr.
+    # netbird-traefik hat keinen Heartbeat und keine Alerts mehr.
     lapi = "\n".join(
         line
         for line in (FIXTURES / "metrics_lapi.txt").read_text().splitlines()
@@ -282,7 +266,7 @@ async def test_remove_stale_device(
     )
     mock_api(aioclient_mock, active=[])
     _mock_metrics(aioclient_mock, lapi=lapi)
-    freezer.tick(timedelta(minutes=6))  # Statistik wird nur alle 5 Minuten neu geholt
+    freezer.tick(timedelta(minutes=6))  # Die Integration ruft die Statistik nur alle 5 Minuten ab.
     await _refresh(hass, config_entry)
 
     async def removable(identifier: str) -> bool:

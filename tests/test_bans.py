@@ -1,5 +1,3 @@
-"""Auswertung der Alerts – reine Logik ohne Home Assistant."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -38,7 +36,7 @@ def test_parse_time() -> None:
 def test_extract_bans_dedups_by_value_and_sorts_newest_first() -> None:
     bans = extract_bans(load("alerts_crowdsec"))
     assert [b.value for b in bans] == ["2001:db8:1003::20", "198.51.100.53", "203.0.113.46"]
-    # Zwei Alerts für 198.51.100.53: der neuere gewinnt.
+    # 198.51.100.53 hat zwei Alerts. Der neuere gilt.
     lt = bans[1]
     assert lt.scenario == "crowdsecurity/http-sensitive-files"
     assert lt.decision_id == 540093
@@ -70,14 +68,13 @@ def test_event_data_has_expiry_but_attributes_are_stable() -> None:
     assert event["value"] == "2001:db8:1003::20"
     assert event["duration"] == "3h58m52s"
     assert event["expires_at"] == (now + timedelta(hours=3, minutes=58, seconds=52)).isoformat()
-    # Die Sensor-Attribute enthalten nichts, was sich von Abruf zu Abruf ändert.
     assert "duration" not in ban.as_attributes()
     assert "expires_at" not in ban.as_attributes()
 
 
 def test_summarize_alerts_counts_each_alert_once() -> None:
     alerts = load("alerts_crowdsec")
-    stats = summarize_alerts(alerts + alerts)  # doppelt geliefert (beide Herkünfte)
+    stats = summarize_alerts(alerts + alerts)
     assert stats.total == 4
     assert stats.by_country == {"LT": 2, "US": 1, "TR": 1}
     assert stats.by_scenario["crowdsecurity/http-probing"] == 1

@@ -1,5 +1,3 @@
-"""Prometheus-Parser, Auswertung der Metriken und Aktivitätserkennung (ohne Home Assistant)."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -47,15 +45,13 @@ def test_summarize_lapi() -> None:
     assert metrics.version == "v1.7.8-debian-pragmatic-amd64-f209766e"
     assert metrics.heartbeats["caddy-agent"] == datetime(2026, 10, 1, 13, 59, 30, tzinfo=UTC)
     assert set(metrics.heartbeats) == {"caddy-agent", "netbird-traefik"}
-    # Je Bouncer über alle Routen und Methoden summiert.
     assert metrics.bouncer_requests == {"caddy": 1520, "traefik-netbird": 312}
-    # Nur CAPI und abonnierte Listen, nicht die lokalen Sperren.
     assert metrics.blocklist_decisions == 15500
     assert metrics.capi_last_pull == datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 
 
 def test_summarize_lapi_without_decisions_metric() -> None:
-    """Ein Agent-Endpunkt hat keine Decision-Metrik: dann gibt es keinen Wert, nicht 0."""
+    """Ohne diese Metrik gibt es keinen Wert. 0 ist falsch."""
     metrics = summarize_lapi(parse(_text("metrics_agent.txt")))
     assert metrics.blocklist_decisions is None
     assert metrics.heartbeats == {}
@@ -76,7 +72,7 @@ def test_summarize_agent() -> None:
 
 
 def test_summarize_agent_without_parser_failures() -> None:
-    """Ohne einen einzigen Fehlschlag fehlt cs_parser_hits_ko_total – das ist 0, nicht unbekannt."""
+    """Ohne Fehlschlag fehlt cs_parser_hits_ko_total. Der Wert ist dann 0."""
     metrics = summarize_agent(
         parse('cs_filesource_hits_total{source="/var/log/authelia.log"} 19\n')
     )
@@ -99,7 +95,6 @@ def test_activity_tracker() -> None:
 
     tracker.update("b", 100, T0)
     assert tracker.last_change("b") is None
-    # Ohne beobachtete Änderung zählt der erste Abruf als Bezug.
     assert tracker.is_active("b", T0 + timedelta(minutes=9), limit) is True
     assert tracker.is_active("b", T0 + timedelta(minutes=11), limit) is False
 
@@ -109,7 +104,7 @@ def test_activity_tracker() -> None:
     assert tracker.last_change("b") == T0 + timedelta(minutes=12)
     assert tracker.is_active("b", T0 + timedelta(minutes=20), limit) is True
 
-    # Neustart: der Zähler beginnt wieder klein – auch das ist Aktivität.
+    # Nach einem Neustart ist der Zähler kleiner. Auch das ist eine Aktivität.
     tracker.update("b", 3, T0 + timedelta(minutes=30))
     assert tracker.last_change("b") == T0 + timedelta(minutes=30)
 

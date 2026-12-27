@@ -1,5 +1,3 @@
-"""Sensoren der LAPI sowie je Agent und je Bouncer."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -32,12 +30,12 @@ PARALLEL_UPDATES = 0
 class CrowdSecSensorDescription(SensorEntityDescription):
     value_fn: Callable[[CrowdSecData], StateType | datetime]
     attrs_fn: Callable[[CrowdSecData], dict[str, Any]] | None = None
-    # Nur mit eingerichteten LAPI-Metriken anlegen und nur verfügbar, wenn sie ankommen.
+    # Diese Sensoren brauchen die Metriken der LAPI.
     needs_metrics: bool = False
 
 
 def _active_attrs(data: CrowdSecData) -> dict[str, Any]:
-    # Gekürzt: Attribute über 16 KB lehnt der Recorder ab.
+    # Der Recorder akzeptiert höchstens 16 KB für Attribute.
     return {
         "bans": [
             {"value": b.value, "scope": b.scope, "scenario": b.scenario, "country": b.country}
@@ -111,7 +109,7 @@ SENSORS: tuple[CrowdSecSensorDescription, ...] = (
 
 @dataclass(frozen=True, kw_only=True)
 class SubSensorDescription(SensorEntityDescription):
-    """Sensor eines Agents oder Bouncers; die Funktionen bekommen dessen Namen."""
+    """Die Funktionen bekommen den Namen des Agents oder Bouncers."""
 
     value_fn: Callable[[CrowdSecCoordinator, CrowdSecData, str], StateType | datetime]
     exists_fn: Callable[[CrowdSecCoordinator, CrowdSecData, str], bool]

@@ -1,5 +1,3 @@
-"""Config-, Reauth-, Reconfigure- und Options-Flow."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -61,7 +59,7 @@ from .metrics import parse_agent_endpoints
 _LOGGER = logging.getLogger(__name__)
 
 _PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
-# Hassfest verbietet URLs in Übersetzungen – das Beispiel kommt als Platzhalter.
+# Hassfest erlaubt keine URLs in Übersetzungen. Deshalb ist das Beispiel ein Platzhalter.
 PLACEHOLDERS = {"example_url": "http://192.168.1.10:8080"}
 OPTION_PLACEHOLDERS = {
     "example_metrics": "http://192.168.1.10:6060/metrics",
@@ -95,7 +93,7 @@ def _normalize(user_input: Mapping[str, Any]) -> dict[str, Any]:
 
 
 async def validate_input(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
-    """Anmelden; liefert die Fehler (leer bei Erfolg)."""
+    """Liefert ein leeres Dict, wenn die Anmeldung funktioniert."""
     try:
         await build_api(hass, data).async_check()
     except CrowdSecAuthError:
@@ -123,7 +121,7 @@ class CrowdSecConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 errors = await validate_input(self.hass, data)
                 if not errors:
-                    # Die LAPI hat keine Instanz-ID; die Machine ist das Stabilste.
+                    # Die LAPI hat keine eigene ID. Die ID der Machine ist der stabilste Wert.
                     await self.async_set_unique_id(data[CONF_MACHINE_ID])
                     self._abort_if_unique_id_configured(updates={CONF_URL: data[CONF_URL]})
                     host = urlsplit(data[CONF_URL]).hostname or data[CONF_URL]
@@ -208,7 +206,7 @@ def _suggested(value: Any) -> dict[str, Any]:
 async def _unreachable_metrics(
     hass: HomeAssistant, metrics_url: str, agents: dict[str, str]
 ) -> list[str]:
-    """Namen der Endpunkte, die keine CrowdSec-Metriken liefern."""
+    """Liefert die Namen der Endpunkte ohne Metriken von CrowdSec."""
     session = async_get_clientsession(hass)
     targets = ([("LAPI", metrics_url)] if metrics_url else []) + list(agents.items())
     failed: list[str] = []

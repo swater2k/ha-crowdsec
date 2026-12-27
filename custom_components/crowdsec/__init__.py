@@ -1,5 +1,3 @@
-"""CrowdSec-Integration für Home Assistant."""
-
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
@@ -34,8 +32,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: CrowdSecConfigEntry) -> bool:
     coordinator = CrowdSecCoordinator(hass, entry, build_api(hass, dict(entry.data)))
-    # Das Gerät der LAPI vorab anlegen: Agents und Bouncer verweisen per ID darauf.
-    # configuration_url ausdrücklich setzen, damit ein entfernter Link verschwindet.
+    # Agents und Bouncer verweisen auf das Gerät der LAPI. Deshalb muss es zuerst existieren. Eine
+    # leere configuration_url entfernt einen alten Link.
     device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         **{
@@ -57,10 +55,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: CrowdSecConfigEntry) ->
 async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: CrowdSecConfigEntry, device: dr.DeviceEntry
 ) -> bool:
-    """Agents und Bouncer, die nicht mehr auftauchen, lassen sich in der UI löschen.
-
-    Das Gerät der LAPI selbst und alles, was die LAPI gerade noch meldet, nicht –
-    das würde beim nächsten Neustart ohnehin wieder angelegt.
+    """Der Benutzer darf Agents und Bouncer löschen, die die LAPI nicht mehr meldet. Alle anderen
+    Geräte legt der nächste Neustart wieder an.
     """
     return not any(
         domain == DOMAIN and entry.runtime_data.is_current(identifier)

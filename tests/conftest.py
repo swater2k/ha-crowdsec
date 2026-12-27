@@ -1,5 +1,3 @@
-"""Pytest-Setup."""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -36,11 +34,8 @@ def mock_api(
     url: str = URL,
     active_effect: Callable | None = None,
 ) -> None:
-    """Registriert Login und die vier Alert-Abfragen (aktiv/24 h je Herkunft).
-
-    ``active`` und ``manual`` sind die Alerts mit aktiver Sperre der Herkunft
-    ``crowdsec`` bzw. ``cscli``; ``recent`` ersetzt die 24-Stunden-Abfrage von
-    ``crowdsec`` (Standard: wie ``active``).
+    """``active`` und ``manual`` sind Alerts mit aktiver Sperre von ``crowdsec`` und ``cscli``.
+    ``recent`` ersetzt die Abfrage der letzten 24 Stunden.
     """
     aioclient_mock.clear_requests()
     active = load("alerts_crowdsec") if active is None else active
@@ -59,7 +54,7 @@ def mock_api(
         f"{url}/v1/alerts?has_active_decision=true&origin=cscli", text=json.dumps(manual)
     )
     aioclient_mock.get(f"{url}/v1/alerts?since=24h&origin=crowdsec", text=json.dumps(recent))
-    # Die LAPI antwortet bei „keine Treffer“ teils mit null statt [].
+    # Ohne Treffer liefert die LAPI manchmal null statt [].
     aioclient_mock.get(f"{url}/v1/alerts?since=24h&origin=cscli", text="null")
 
 

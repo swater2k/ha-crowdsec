@@ -1,5 +1,3 @@
-"""Basis-Entitäten: die LAPI selbst sowie je Agent und je Bouncer ein eigenes Gerät."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -22,11 +20,8 @@ BOUNCER = "bouncer"
 
 
 def main_device_fields(entry: CrowdSecConfigEntry) -> dict[str, Any]:
-    """Felder des LAPI-Geräts als einfaches Dict.
-
-    Seit Home Assistant 2026.12 ist ``DeviceInfo`` eine Dataclass; Zugriffe wie
-    auf ein Dict (``info[...]``, ``**info``) gelten als veraltet. Die Felder
-    werden deshalb hier gesammelt und ``DeviceInfo`` in einem Schritt gebaut.
+    """Seit Home Assistant 2026.12 ist ``DeviceInfo`` eine Dataclass. Der Zugriff wie auf ein
+    Dict ist veraltet. Deshalb sammelt diese Funktion zuerst alle Felder.
     """
     fields: dict[str, Any] = {
         "identifiers": {(DOMAIN, entry.entry_id)},
@@ -44,8 +39,7 @@ def main_device(entry: CrowdSecConfigEntry) -> DeviceInfo:
     return DeviceInfo(**main_device_fields(entry))
 
 
-# Ab Home Assistant 2026.10 verweist ein Gerät per Geräte-ID auf sein übergeordnetes
-# Gerät (``via_device_id``); ``via_device`` mit Kennung gilt dort als veraltet.
+# Seit Home Assistant 2026.10 ersetzt ``via_device_id`` das Feld ``via_device``.
 _VIA_DEVICE_ID = "via_device_id" in DeviceInfo.__annotations__
 
 
@@ -80,7 +74,7 @@ class CrowdSecEntity(StableEntityIdMixin, CoordinatorEntity[CrowdSecCoordinator]
 
 
 class CrowdSecSubEntity(StableEntityIdMixin, CoordinatorEntity[CrowdSecCoordinator]):
-    """Entität eines Agents oder Bouncers; die ID trägt dessen Namen."""
+    """Die ID der Entität enthält den Namen des Agents oder Bouncers."""
 
     _attr_has_entity_name = True
 
@@ -106,11 +100,10 @@ def async_setup_dynamic(
     async_add_entities: Callable[[Iterable[Entity]], None],
     build: Callable[[], Iterable[tuple[str, Callable[[], Entity]]]],
 ) -> None:
-    """Fügt Entitäten hinzu, sobald ihr Agent oder Bouncer zum ersten Mal auftaucht.
+    """Fügt Entitäten hinzu, wenn ein Agent oder Bouncer zum ersten Mal erscheint.
 
-    ``build`` liefert ``(schlüssel, fabrik)``; jede Fabrik läuft nur einmal je
-    Schlüssel. Verschwundene Agents bleiben als „nicht verfügbar“ bzw. mit dem
-    letzten Stand stehen und lassen sich in Home Assistant löschen.
+    ``build`` liefert ``(schlüssel, fabrik)``. Entitäten von fehlenden Agents bleiben erhalten.
+    Der Benutzer kann sie in Home Assistant löschen.
     """
     known: set[str] = set()
 

@@ -1,9 +1,4 @@
-"""Auswertung der Prometheus-Metriken – bewusst ohne Home-Assistant-Abhängigkeit.
-
-Zwei Quellen: die Metriken der zentralen LAPI (Heartbeats der Agents, Abrufe
-der Bouncer, Community-Blocklist) und optional die Metriken einzelner Agents
-(gelesene Logzeilen, Parser, AppSec).
-"""
+"""Wertet die Prometheus-Metriken aus. Dieses Modul importiert Home Assistant nicht."""
 
 from __future__ import annotations
 
@@ -15,10 +10,8 @@ import re
 
 from .prometheus import Sample
 
-# Gelesene Zeilen je Datenquelle: cs_filesource_hits_total, cs_dockersource_hits_total,
-# cs_journalctlsource_hits_total, cs_cloudwatch_stream_hits_total usw.
+# Beispiele: cs_filesource_hits_total, cs_dockersource_hits_total, cs_journalctlsource_hits_total
 _ACQUISITION = re.compile(r"^cs_(\w+source|cloudwatch_stream|kinesis_stream)_hits_total$")
-# Herkunft der Decisions aus Blocklisten (Community-Blocklist und abonnierte Listen).
 BLOCKLIST_ORIGINS = ("CAPI", "lists")
 
 
@@ -68,7 +61,7 @@ def summarize_lapi(samples: list[Sample]) -> LapiMetrics:
             if bouncer := sample.labels.get("bouncer"):
                 bouncers[bouncer] = bouncers.get(bouncer, 0.0) + sample.value
         elif sample.name == "cs_active_decisions":
-            # Die Metrik gibt es nur auf der LAPI; ohne Blocklist-Decisions bleibt sie 0.
+            # Nur die LAPI hat diese Metrik. Ohne Decisions aus Blocklisten ist der Wert 0.
             blocklist = blocklist or 0
             if sample.labels.get("origin") in BLOCKLIST_ORIGINS:
                 blocklist += int(sample.value)
@@ -102,11 +95,11 @@ def summarize_agent(samples: list[Sample]) -> AgentMetrics:
         elif sample.name == "cs_appsec_block_total":
             appsec_blocks = (appsec_blocks or 0.0) + sample.value
     if by_source:
-        # Die Parser-Zähler erscheinen erst mit dem ersten Treffer bzw. Fehlschlag.
+        # Diese Zähler fehlen bis zum ersten Treffer oder Fehlschlag.
         parsed = parsed or 0.0
         unparsed = unparsed or 0.0
     if appsec_requests is not None and appsec_blocks is None:
-        appsec_blocks = 0.0  # der Zähler erscheint erst mit der ersten Blockierung
+        appsec_blocks = 0.0  # Dieser Zähler fehlt bis zur ersten Blockierung.
     return AgentMetrics(
         version=_version(samples),
         lines_read=sum(by_source.values()) if by_source else None,
@@ -126,13 +119,11 @@ class _Track:
 
 
 class ActivityTracker:
-    """Merkt sich je Schlüssel, wann sich ein Zähler zuletzt geändert hat.
+    """Merkt sich für jeden Schlüssel die Zeit der letzten Änderung.
 
-    Prometheus-Zähler sagen nur „wie viele“, nicht „wann zuletzt“. Eine Änderung
-    zählt als Aktivität – auch ein kleinerer Wert, denn nach einem Neustart
-    beginnt der Zähler wieder bei 0. Fehlt ein Schlüssel in einem Abruf, bleibt
-    der alte Stand erhalten; nach einem Neustart der LAPI tauchen Bouncer erst
-    mit ihrem nächsten Abruf wieder auf.
+    Ein Prometheus-Zähler enthält keine Zeit. Auch ein kleinerer Wert ist eine Aktivität, weil der
+    Zähler nach einem Neustart bei 0 beginnt. Wenn ein Schlüssel in einem Abruf fehlt, bleibt der
+    alte Stand erhalten.
     """
 
     def __init__(self) -> None:
@@ -155,10 +146,8 @@ class ActivityTracker:
         return track.last_change if track else None
 
     def is_active(self, key: str, now: datetime, threshold: timedelta) -> bool | None:
-        """Aktiv, wenn sich der Zähler innerhalb der Schwelle geändert hat.
-
-        Vor der ersten beobachteten Änderung gilt der erste Abruf als Bezug: ein
-        frisch gestartetes Home Assistant meldet also nicht sofort alles als tot.
+        """Vor der ersten Änderung gilt die Zeit des ersten Abrufs. Deshalb ist nach einem Start
+        nicht sofort alles inaktiv.
         """
         track = self._tracks.get(key)
         if track is None:
@@ -167,9 +156,10 @@ class ActivityTracker:
 
 
 def parse_agent_endpoints(value: str) -> dict[str, str]:
-    """``name = url`` je Zeile; leere Zeilen und ``#``-Kommentare werden übersprungen.
+    """Format: ``name = url``, eine Zeile für jeden Agent. Die Funktion ignoriert leere Zeilen
+    und Zeilen mit ``#``.
 
-    Wirft ``ValueError`` mit der fehlerhaften Zeile.
+    Bei einem Fehler enthält ``ValueError`` die falsche Zeile.
     """
     endpoints: dict[str, str] = {}
     for raw in value.splitlines():

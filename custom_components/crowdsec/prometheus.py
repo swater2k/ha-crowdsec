@@ -1,8 +1,6 @@
-"""Parser für das Prometheus-Textformat – bewusst ohne Home-Assistant-Abhängigkeit.
+"""Parser für die Teile des Prometheus-Textformats, die CrowdSec nutzt.
 
-Unterstützt genau das, was CrowdSec unter ``/metrics`` ausgibt: Kommentare,
-Namen mit optionalen Labels (inklusive Escapes in den Werten) und einen Wert,
-optional gefolgt von einem Zeitstempel. Unlesbare Zeilen werden übersprungen.
+Dieses Modul importiert Home Assistant nicht. Es ignoriert Zeilen, die es nicht lesen kann.
 """
 
 from __future__ import annotations
@@ -23,7 +21,7 @@ class Sample:
 
 
 def _parse_labels(line: str, pos: int) -> tuple[dict[str, str], int] | None:
-    """Liest ``key="value",...}`` ab ``pos``; liefert Labels und die Position nach ``}``."""
+    """Beginnt bei ``pos``. Liefert die Labels und die Position nach ``}``."""
     labels: dict[str, str] = {}
     length = len(line)
     while True:

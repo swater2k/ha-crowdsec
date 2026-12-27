@@ -1,5 +1,3 @@
-"""Setup, Entitäten, Ereignisse, Fehlerbehandlung, Aktionen und Config-Flow."""
-
 from __future__ import annotations
 
 import json
@@ -57,18 +55,12 @@ def _event_changes(events) -> list:
     ]
 
 
-# --------------------------------------------------------------------------- #
-# Entitäten                                                                    #
-# --------------------------------------------------------------------------- #
-
-
 async def test_entities(hass: HomeAssistant, config_entry, aioclient_mock, freezer) -> None:
     freezer.move_to("2026-10-01T14:00:00+00:00")
     mock_api(aioclient_mock)
     await _setup(hass, config_entry)
     assert config_entry.state is ConfigEntryState.LOADED
 
-    # Zwei Alerts für dieselbe Adresse ergeben eine Sperre.
     active = hass.states.get("sensor.crowdsec_active_bans")
     assert active.state == "3"
     assert [b["value"] for b in active.attributes["bans"]] == [
@@ -92,14 +84,13 @@ async def test_entities(hass: HomeAssistant, config_entry, aioclient_mock, freez
     assert last.attributes["decision_id"] == 555094
 
     assert hass.states.get("binary_sensor.crowdsec_lapi_reachable").state == "on"
-    # Der erste Abruf meldet nichts – sonst feuert jeder Neustart für alle Sperren.
     assert hass.states.get(EVENT).state == "unknown"
 
 
 async def test_only_local_origins_are_requested(
     hass: HomeAssistant, config_entry, aioclient_mock
 ) -> None:
-    """Der Filter muss auf dem Server greifen: CAPI-Alerts hängen Tausende Decisions an."""
+    """Der Filter muss auf dem Server wirken, weil CAPI-Alerts sehr viele Decisions enthalten."""
     mock_api(aioclient_mock)
     await _setup(hass, config_entry)
     alert_calls = _calls(aioclient_mock, "/v1/alerts", "GET")
@@ -112,7 +103,7 @@ async def test_only_local_origins_are_requested(
 async def test_user_agent_is_name_slash_version(
     hass: HomeAssistant, config_entry, aioclient_mock
 ) -> None:
-    """Die LAPI lehnt Logins mit dem Standard-User-Agent von Home Assistant ab (401)."""
+    """Die LAPI antwortet auf den Standard-User-Agent von Home Assistant mit 401."""
     mock_api(aioclient_mock)
     await _setup(hass, config_entry)
     calls = _calls(aioclient_mock, "/v1/watchers/login") + _calls(
@@ -151,11 +142,6 @@ async def test_manual_range_ban_is_listed(
     assert hass.states.get("sensor.crowdsec_active_bans").state == "4"
 
 
-# --------------------------------------------------------------------------- #
-# Ereignisse                                                                   #
-# --------------------------------------------------------------------------- #
-
-
 async def test_new_ban_fires_one_event_per_value(
     hass: HomeAssistant, config_entry, aioclient_mock
 ) -> None:
@@ -163,7 +149,7 @@ async def test_new_ban_fires_one_event_per_value(
     await _setup(hass, config_entry)
     changes = async_capture_events(hass, "state_changed")
 
-    # 192.0.2.77 kommt mit zwei Alerts, 192.0.2.88 mit einem: zwei Ereignisse.
+    # 192.0.2.77 hat zwei Alerts und 192.0.2.88 hat einen. Das ergibt zwei Ereignisse.
     mock_api(aioclient_mock, active=load("alerts_crowdsec") + load("alerts_new"))
     await _refresh(hass, config_entry)
 
@@ -209,18 +195,13 @@ async def test_expired_ban_and_return_fires_again(
 ) -> None:
     mock_api(aioclient_mock)
     await _setup(hass, config_entry)
-    mock_api(aioclient_mock, active=load("alerts_crowdsec")[:1])  # zwei Sperren laufen ab
+    mock_api(aioclient_mock, active=load("alerts_crowdsec")[:1])
     await _refresh(hass, config_entry)
     assert hass.states.get("sensor.crowdsec_active_bans").state == "1"
     changes = async_capture_events(hass, "state_changed")
-    mock_api(aioclient_mock)  # und kommen wieder
+    mock_api(aioclient_mock)
     await _refresh(hass, config_entry)
     assert len(_event_changes(changes)) == 2
-
-
-# --------------------------------------------------------------------------- #
-# Fehlerbehandlung                                                             #
-# --------------------------------------------------------------------------- #
 
 
 async def test_login_rejected_starts_reauth(
@@ -262,7 +243,7 @@ async def test_expired_token_logs_in_again(
     mock_api(aioclient_mock, active_effect=_active)
     await _refresh(hass, config_entry)
     assert config_entry.runtime_data.last_update_success
-    # mock_api setzt die Aufrufhistorie zurück: der eine Login ist die erneute Anmeldung.
+    # mock_api löscht die alten Aufrufe. Der eine Login ist also die neue Anmeldung.
     assert len(_calls(aioclient_mock, "/v1/watchers/login")) == 1
     assert hass.states.get("sensor.crowdsec_active_bans").state == "3"
 
@@ -279,17 +260,11 @@ async def test_outage_shows_in_binary_sensor_and_recovers_quietly(
     assert hass.states.get("binary_sensor.crowdsec_lapi_reachable").state == "off"
     assert hass.states.get("sensor.crowdsec_active_bans").state == "unavailable"
 
-    # Nach dem Ausfall melden unveränderte Sperren nichts als neu.
     changes = async_capture_events(hass, "state_changed")
     mock_api(aioclient_mock)
     await _refresh(hass, config_entry)
     assert hass.states.get("binary_sensor.crowdsec_lapi_reachable").state == "on"
     assert _event_changes(changes) == []
-
-
-# --------------------------------------------------------------------------- #
-# Aktionen                                                                     #
-# --------------------------------------------------------------------------- #
 
 
 async def test_actions_need_options(hass: HomeAssistant, config_entry, aioclient_mock) -> None:
@@ -381,13 +356,7 @@ async def test_add_decision_rejects_bad_duration(
         )
 
 
-# --------------------------------------------------------------------------- #
-# Verschiedenes                                                                #
-# --------------------------------------------------------------------------- #
-
-
 async def test_entity_ids_ignore_area(hass: HomeAssistant, config_entry, aioclient_mock) -> None:
-    """Auch wenn das Gerät schon einen Bereich hat, bekommen Entitäten kein Bereichs-Präfix."""
     mock_api(aioclient_mock)
     config_entry.add_to_hass(hass)
     area = ar.async_get(hass).async_create("Waschraum")
@@ -408,11 +377,6 @@ async def test_unload(hass: HomeAssistant, config_entry, aioclient_mock) -> None
     await _setup(hass, config_entry)
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     assert config_entry.state is ConfigEntryState.NOT_LOADED
-
-
-# --------------------------------------------------------------------------- #
-# Config-Flow                                                                  #
-# --------------------------------------------------------------------------- #
 
 
 async def test_user_flow(hass: HomeAssistant, aioclient_mock) -> None:

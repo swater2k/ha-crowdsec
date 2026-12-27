@@ -11,9 +11,9 @@
           "verify_ssl": "SSL-Zertifikat prüfen"
         },
         "data_description": {
-          "url": "Adresse der Local API, z. B. {example_url}. Ohne Schema werden http und Port 8080 angenommen.",
+          "url": "Adresse der Local API, zum Beispiel {example_url}. Ohne Schema gelten http und Port 8080.",
           "machine_id": "Name der für Home Assistant angelegten Machine. Nur eine Machine (Watcher) kann Alerts lesen und Decisions löschen, ein Bouncer-Schlüssel nicht.",
-          "password": "Wird im Konfigurationseintrag gespeichert und in der Diagnose geschwärzt.",
+          "password": "Der Konfigurationseintrag speichert diesen Wert. Die Diagnose enthält ihn nicht.",
           "verify_ssl": "Nur bei https relevant. Bei selbst signierten Zertifikaten ausschalten."
         }
       },
@@ -34,9 +34,9 @@
           "verify_ssl": "SSL-Zertifikat prüfen"
         },
         "data_description": {
-          "url": "Adresse der Local API, z. B. {example_url}. Ohne Schema werden http und Port 8080 angenommen.",
+          "url": "Adresse der Local API, zum Beispiel {example_url}. Ohne Schema gelten http und Port 8080.",
           "machine_id": "Name der für Home Assistant angelegten Machine.",
-          "password": "Wird im Konfigurationseintrag gespeichert und in der Diagnose geschwärzt.",
+          "password": "Der Konfigurationseintrag speichert diesen Wert. Die Diagnose enthält ihn nicht.",
           "verify_ssl": "Nur bei https relevant. Bei selbst signierten Zertifikaten ausschalten."
         }
       }
@@ -67,15 +67,15 @@
           "web_ui_url": "Adresse der Web UI"
         },
         "data_description": {
-          "scan_interval": "Wie oft die aktiven Sperren gelesen werden. Neue Sperren werden mit dieser Verzögerung gemeldet.",
-          "control_unban": "Schaltet die Aktion frei, Decisions per IP-Adresse oder Bereich zu löschen.",
+          "scan_interval": "Zeit zwischen zwei Abrufen. Die Integration meldet neue Sperren mit dieser Verzögerung.",
+          "control_unban": "Erlaubt die Aktion, die Decisions einer IP-Adresse oder eines Bereichs löscht.",
           "control_ban": "Schaltet die Aktion frei, eine manuelle Sperre zu setzen.",
           "web_ui_url": "Optional. Erscheint als Link am CrowdSec-Gerät, z. B. die Adresse der CrowdSec Web UI."
         },
         "sections": {
           "metrics": {
             "name": "Metriken",
-            "description": "Prometheus-Metriken der LAPI und der Agents. Sie werden ohne Anmeldung gelesen, gib sie in der Firewall also nur für Home Assistant frei.",
+            "description": "Prometheus-Metriken der LAPI und der Agents. Sie brauchen keine Anmeldung. Erlaube in der Firewall deshalb nur den Zugriff von Home Assistant.",
             "data": {
               "metrics_url": "LAPI-Metriken",
               "agent_metrics": "Agent-Metriken",
@@ -85,7 +85,7 @@
             },
             "data_description": {
               "metrics_url": "Metrik-Endpunkt des LAPI-Hosts, z. B. {example_metrics}. Ergänzt den letzten Heartbeat jedes Agents, die Aktivität jedes Bouncers und die Größe der Blocklisten.",
-              "agent_metrics": "Optional, ein Agent je Zeile als Name = Adresse, z. B. {example_agent}. Nimm den Machine-Namen, dann landen die Sensoren am Gerät des Agents. Ergänzt gelesene und nicht erkannte Logzeilen sowie AppSec-Zähler.",
+              "agent_metrics": "Optional. Eine Zeile für jeden Agent: Name = Adresse, zum Beispiel {example_agent}. Mit dem Namen der Machine gehören die Sensoren zum Gerät des Agents. Die Integration zeigt dann Logzeilen und AppSec-Zähler.",
               "agent_timeout": "Agents senden jede Minute einen Heartbeat.",
               "bouncer_timeout": "Zeit ohne Anfrage des Bouncers an die LAPI.",
               "log_timeout": "Zeit ohne neue Logzeile. Manche Logs sind stundenlang still, z. B. ein Anmelde-Log."
@@ -219,11 +219,11 @@
         },
         "duration": {
           "name": "Dauer",
-          "description": "Go-Dauer mit den Einheiten ms, s, m und h, z. B. 4h oder 90m. Tage werden nicht unterstützt."
+          "description": "Go-Dauer mit den Einheiten ms, s, m und h, zum Beispiel 4h oder 90m. Tage sind nicht möglich."
         },
         "reason": {
           "name": "Grund",
-          "description": "Notiz, die mit dem Alert gespeichert wird."
+          "description": "Notiz im Alert."
         }
       }
     }

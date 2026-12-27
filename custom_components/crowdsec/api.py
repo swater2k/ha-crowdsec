@@ -1,5 +1,3 @@
-"""Minimaler Client für die CrowdSec-Local-API (Watcher-Login per JWT)."""
-
 from __future__ import annotations
 
 import asyncio
@@ -14,25 +12,25 @@ from .const import DEFAULT_PORT, USER_AGENT
 from .prometheus import Sample, parse
 
 TIMEOUT = aiohttp.ClientTimeout(total=15)
-# Token kurz vor Ablauf erneuern, damit kein Abruf mit einem toten Token startet.
+# Das Token muss für die Dauer eines Abrufs gültig bleiben.
 TOKEN_MARGIN = timedelta(seconds=60)
 METRICS_TIMEOUT = aiohttp.ClientTimeout(total=10)
 
 
 class CrowdSecError(Exception):
-    """Basisfehler."""
+    pass
 
 
 class CrowdSecAuthError(CrowdSecError):
-    """Login abgelehnt: Passwort falsch oder Machine nicht validiert."""
+    """Das Passwort ist falsch oder die Machine ist nicht validiert."""
 
 
 class CrowdSecConnectionError(CrowdSecError):
-    """LAPI nicht erreichbar oder Antwort nicht lesbar."""
+    pass
 
 
 def normalize_url(value: str) -> str:
-    """``192.0.2.1`` -> ``http://192.0.2.1:8080``; https bleibt ohne Port, Pfad entfällt."""
+    """``192.0.2.1`` -> ``http://192.0.2.1:8080``. Bei https ergänzt die Funktion keinen Port."""
     value = value.strip()
     if "://" not in value:
         value = f"http://{value}"
@@ -40,7 +38,7 @@ def normalize_url(value: str) -> str:
     host = parts.hostname
     if not host or parts.scheme not in ("http", "https"):
         raise ValueError(value)
-    if ":" in host:  # IPv6
+    if ":" in host:
         host = f"[{host}]"
     port = parts.port or (DEFAULT_PORT if parts.scheme == "http" else None)
     return f"{parts.scheme}://{host}" + (f":{port}" if port else "")
@@ -106,19 +104,18 @@ class CrowdSecApi:
                     **kwargs,
                 ) as resp:
                     if resp.status == 401 and attempt == 1:
-                        self._token = None  # abgelaufen oder widerrufen -> neu anmelden
+                        self._token = None
                         continue
                     if resp.status in (401, 403):
                         raise CrowdSecAuthError(f"{method} {path}: {resp.status}")
                     resp.raise_for_status()
-                    # „keine Treffer“ liefert die LAPI je nach Version als null.
+                    # Ohne Treffer liefern manche LAPI-Versionen null.
                     return await resp.json(content_type=None)
             except (aiohttp.ClientError, TimeoutError, ValueError) as err:
                 raise CrowdSecConnectionError(str(err)) from err
         raise CrowdSecConnectionError(f"{method} {path}: no response")  # pragma: no cover
 
     async def async_check(self) -> None:
-        """Für den Config-Flow: nur anmelden."""
         async with self._login_lock:
             await self._login()
 
@@ -128,7 +125,7 @@ class CrowdSecApi:
     async def async_delete_decisions(
         self, *, ip: str | None = None, range_: str | None = None
     ) -> int:
-        """Löscht Sperren; ``ip`` löscht – wie ``cscli`` – auch Bereiche mit dieser Adresse."""
+        """Mit ``ip`` löscht die LAPI auch Bereiche, die diese Adresse enthalten."""
         params = {"ip": ip} if ip else {"range": range_}
         result = await self._request("DELETE", "/v1/decisions", params=params)
         try:
@@ -139,7 +136,7 @@ class CrowdSecApi:
     async def async_add_decision(
         self, *, scope: str, value: str, duration: str, reason: str
     ) -> None:
-        """Legt eine manuelle Sperre an – derselbe Alert, den ``cscli decisions add`` sendet."""
+        """Sendet den gleichen Alert wie ``cscli decisions add``."""
         now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         scenario = f"manual '{scope.lower()}' from '{self._machine_id}'"
         alert = {
@@ -172,7 +169,6 @@ class CrowdSecApi:
 
 
 async def async_fetch_metrics(session: aiohttp.ClientSession, url: str) -> list[Sample]:
-    """Liest einen Prometheus-Endpunkt (ohne Anmeldung, wie ``cscli metrics``)."""
     try:
         async with session.get(
             url, headers={"User-Agent": USER_AGENT}, timeout=METRICS_TIMEOUT

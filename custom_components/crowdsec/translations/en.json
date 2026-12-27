@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "CrowdSec",
-        "description": "Connect the CrowdSec Local API (LAPI). Create a dedicated machine for Home Assistant with `cscli machines add`, it must be validated.",
+        "description": "Connect the CrowdSec Local API (LAPI). Create a machine for Home Assistant with `cscli machines add`. The machine must have the status \"validated\".",
         "data": {
           "url": "LAPI URL",
           "machine_id": "Machine ID",
@@ -11,7 +11,7 @@
           "verify_ssl": "Verify SSL certificate"
         },
         "data_description": {
-          "url": "Address of the Local API, for example {example_url}. Without a scheme, http and port 8080 are assumed.",
+          "url": "Address of the Local API, for example {example_url}. Without a scheme, the integration uses http and port 8080.",
           "machine_id": "Name of the machine registered for Home Assistant. Only a machine (watcher) can read alerts and delete decisions, a bouncer key cannot.",
           "password": "Stored in the config entry and hidden in diagnostics.",
           "verify_ssl": "Only relevant for https. Turn off for self-signed certificates."
@@ -19,7 +19,7 @@
       },
       "reauth_confirm": {
         "title": "Sign in again",
-        "description": "The LAPI rejected the stored password of machine {machine}. Check that the machine is validated (`cscli machines list`).",
+        "description": "The LAPI rejected the stored password of machine {machine}. The machine must have the status \"validated\" (`cscli machines list`).",
         "data": {
           "password": "Password"
         }
@@ -34,7 +34,7 @@
           "verify_ssl": "Verify SSL certificate"
         },
         "data_description": {
-          "url": "Address of the Local API, for example {example_url}. Without a scheme, http and port 8080 are assumed.",
+          "url": "Address of the Local API, for example {example_url}. Without a scheme, the integration uses http and port 8080.",
           "machine_id": "Name of the machine registered for Home Assistant.",
           "password": "Stored in the config entry and hidden in diagnostics.",
           "verify_ssl": "Only relevant for https. Turn off for self-signed certificates."
@@ -67,7 +67,7 @@
           "web_ui_url": "Web UI address"
         },
         "data_description": {
-          "scan_interval": "How often active bans are read. New bans are reported with this delay.",
+          "scan_interval": "Time between two polls. The integration reports new bans with this delay.",
           "control_unban": "Enables the action to delete decisions by IP address or range.",
           "control_ban": "Enables the action to add a manual ban.",
           "web_ui_url": "Optional. Shown as link on the CrowdSec device, for example the address of CrowdSec Web UI."
@@ -75,7 +75,7 @@
         "sections": {
           "metrics": {
             "name": "Metrics",
-            "description": "Prometheus metrics of the LAPI and the agents. They are read without authentication, so only allow Home Assistant in the firewall.",
+            "description": "Prometheus metrics of the LAPI and the agents. They need no authentication. Thus, permit access only from Home Assistant in the firewall.",
             "data": {
               "metrics_url": "LAPI metrics",
               "agent_metrics": "Agent metrics",
@@ -181,13 +181,13 @@
   },
   "exceptions": {
     "control_disabled": {
-      "message": "This action is turned off in the options of {title}."
+      "message": "This action is off in the options of {title}."
     },
     "entry_not_found": {
       "message": "CrowdSec entry not found or not loaded."
     },
     "entry_ambiguous": {
-      "message": "Several CrowdSec instances are configured, choose one."
+      "message": "There is more than one CrowdSec instance. Select one."
     }
   },
   "services": {
@@ -197,7 +197,7 @@
       "fields": {
         "config_entry_id": {
           "name": "CrowdSec instance",
-          "description": "Only needed if several instances are configured."
+          "description": "Necessary only if you have more than one instance."
         },
         "ip": {
           "name": "IP address or range",
@@ -211,7 +211,7 @@
       "fields": {
         "config_entry_id": {
           "name": "CrowdSec instance",
-          "description": "Only needed if several instances are configured."
+          "description": "Necessary only if you have more than one instance."
         },
         "ip": {
           "name": "IP address or range",
